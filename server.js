@@ -11,14 +11,14 @@ process.on("uncaughtException", (err) => {
 
 const express = require("express");
 require("dotenv").config();
-const nodemailer = require("nodemailer");
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
+// const nodemailer = require("nodemailer");
+// const transporter = nodemailer.createTransport({
+//   service: "gmail",
+//   auth: {
+//     user: process.env.SMTP_USER,
+//     pass: process.env.SMTP_PASS,
+//   },
+// });
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
@@ -711,6 +711,8 @@ app.post("/api/check-email", async (req, res) => {
   }
 });
 // Contact API
+
+// Contact API - Save enquiry in MongoDB only
 app.post("/api/contact", apiLimiter, async (req, res) => {
   try {
     const { name, email, phone, message } = req.body;
@@ -731,77 +733,22 @@ app.post("/api/contact", apiLimiter, async (req, res) => {
       });
     }
 
-    // 1. Save enquiry in MongoDB
     const newContact = new Contact({
-      name,
-      email,
+      name: name.trim(),
+      email: email.trim(),
       phone: phone || "",
-      message,
+      message: message.trim(),
     });
 
     await newContact.save();
 
-    // 2. Send notification to portfolio owner
-    const adminMail = {
-      from: {
-        name: "CodeWithAKS",
-        address: process.env.SMTP_USER,
-      },
-      to: process.env.CONTACT_RECEIVER,
-      replyTo: email,
-      subject: `New Portfolio Enquiry from ${name}`,
-      text: `
-New Contact Enquiry
-
-Name: ${name}
-Email: ${email}
-Phone: ${phone || "Not provided"}
-
-Message:
-${message}
-  `,
-    };
-
-    // 3. Send confirmation to customer
-   const customerMail = {
-  from: {
-    name: "CodeWithAKS",
-    address: process.env.SMTP_USER
-  },
-  to: email,
-  subject: "Thank you for contacting CodeWithAKS",
-  text: `
-Hello ${name},
-
-Thank you for contacting CodeWithAKS.
-
-We have received your message and will get back to you soon.
-
-Regards,
-CodeWithAKS
-https://codewithaks.in
-  `
-};
-
-    // 4. Attempt both emails independently
-    const results = await Promise.allSettled([
-      transporter.sendMail(adminMail),
-      transporter.sendMail(customerMail),
-    ]);
-
-    results.forEach((result, index) => {
-      if (result.status === "rejected") {
-        console.error(
-          index === 0 ? "Admin email failed:" : "Customer email failed:",
-          result.reason,
-        );
-      }
-    });
+    console.log("Contact enquiry saved successfully.");
 
     return res.status(200).json({
       success: true,
       message: "Message submitted successfully!",
     });
+
   } catch (error) {
     console.error("Contact API Error:", error);
 
@@ -811,7 +758,6 @@ https://codewithaks.in
     });
   }
 });
-
 // ════════════════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════════════════
 
